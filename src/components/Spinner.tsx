@@ -1,13 +1,13 @@
 /**
  * Spinner Component
  * Casino-style spinning wheel with Canvas-based rendering
- * Perfect text alignment with automatic contrast colors
+ * Fixed rotation calculation for accurate prize landing
  */
 
-import { useEffect, useRef, useState, useCallback } from 'react';
-import type { Prize } from '../services/api';
-import { performSpin, fetchPrizes } from '../services/api';
-import { startSpinSound, stopSpinSound, playWinSound } from '../utils/audio';
+import { useEffect, useRef, useState, useCallback } from "react";
+import type { Prize } from "../services/api";
+import { performSpin, fetchPrizes } from "../services/api";
+import { startSpinSound, stopSpinSound, playWinSound } from "../utils/audio";
 
 interface SpinnerProps {
   onStart?: () => void;
@@ -18,14 +18,12 @@ interface SpinnerProps {
 
 // Helper to determine if text should be white or black based on background
 function getContrastColor(hexColor: string): string {
-  // Remove # if present
-  const hex = hexColor.replace('#', '');
+  const hex = hexColor.replace("#", "");
   const r = parseInt(hex.substr(0, 2), 16);
   const g = parseInt(hex.substr(2, 2), 16);
   const b = parseInt(hex.substr(4, 2), 16);
-  // Calculate luminance
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.5 ? '#1a1a1a' : '#ffffff';
+  return luminance > 0.5 ? "#1a1a1a" : "#ffffff";
 }
 
 const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
@@ -38,7 +36,7 @@ const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
   const animationRef = useRef<number | undefined>(undefined);
 
   const size = 320;
-  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
 
   // Fetch prizes on mount
   useEffect(() => {
@@ -50,7 +48,7 @@ const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
 
   // Animate lights
   useEffect(() => {
-    const interval = setInterval(() => setLightsOn(prev => !prev), 500);
+    const interval = setInterval(() => setLightsOn((prev) => !prev), 500);
     return () => clearInterval(interval);
   }, []);
 
@@ -59,7 +57,7 @@ const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
     const canvas = canvasRef.current;
     if (!canvas || prizes.length === 0) return;
 
-    const ctx = canvas.getContext('2d', { alpha: false });
+    const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
 
     // Set up high-DPI canvas
@@ -70,28 +68,30 @@ const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
     const centerX = size / 2;
     const centerY = size / 2;
     const outerRadius = size / 2 - 4;
-    const innerRadius = 40; // Space for center button
-    const segments = prizes.length;
-    const segAngle = (2 * Math.PI) / segments;
+    const innerRadius = 40;
+    const numSegments = prizes.length;
+    const segmentAngle = (2 * Math.PI) / numSegments;
 
     // Clear and fill background
-    ctx.fillStyle = '#1e293b';
+    ctx.fillStyle = "#1e293b";
     ctx.fillRect(0, 0, size, size);
 
     // Save state and apply rotation
     ctx.save();
     ctx.translate(centerX, centerY);
-    ctx.rotate((rotation * Math.PI) / 180);
+    ctx.rotate((rotation * Math.PI) / 180); // Convert degrees to radians
     ctx.translate(-centerX, -centerY);
 
     // Enable anti-aliasing
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingQuality = "high";
 
-    // Draw segments
+    // Draw segments - segment 0 starts at the TOP (12 o'clock position)
+    // and goes clockwise
     prizes.forEach((prize, i) => {
-      const startAngle = i * segAngle - Math.PI / 2;
-      const endAngle = startAngle + segAngle;
+      // Start from top (-90 degrees = -PI/2) and go clockwise
+      const startAngle = i * segmentAngle - Math.PI / 2;
+      const endAngle = startAngle + segmentAngle;
 
       // Draw segment
       ctx.beginPath();
@@ -102,74 +102,67 @@ const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
       ctx.fill();
 
       // Draw segment border
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.strokeStyle = "rgba(255,255,255,0.25)";
       ctx.lineWidth = 1.5;
       ctx.stroke();
     });
 
-    // Draw text labels - AFTER all segments so text is on top
+    // Draw text labels
     prizes.forEach((prize, i) => {
-      const startAngle = i * segAngle - Math.PI / 2;
-      const midAngle = startAngle + segAngle / 2;
-      
-      // Calculate text position - centered in the slice
-      // Position at 58% of the way from center to edge (sweet spot)
+      const startAngle = i * segmentAngle - Math.PI / 2;
+      const midAngle = startAngle + segmentAngle / 2;
       const textRadius = innerRadius + (outerRadius - innerRadius) * 0.58;
       const textX = centerX + Math.cos(midAngle) * textRadius;
       const textY = centerY + Math.sin(midAngle) * textRadius;
 
       ctx.save();
       ctx.translate(textX, textY);
-      
-      // Rotate text to be readable from outside (pointing outward from center)
-      // Add 90 degrees so text is perpendicular to radius
       ctx.rotate(midAngle + Math.PI / 2);
 
-      // Calculate font size based on available space
       const availableWidth = (outerRadius - innerRadius) * 0.65;
-      const baseSize = Math.min(14, availableWidth / prize.name.length * 1.8);
+      const baseSize = Math.min(14, (availableWidth / prize.name.length) * 1.8);
       const fontSize = Math.max(9, Math.min(baseSize, 15));
 
-      // Set font - using web-safe fonts with fallbacks
       ctx.font = `600 ${fontSize}px "Segoe UI", Arial, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
 
-      // Get contrast color based on background
       const textColor = getContrastColor(prize.color);
-      const shadowColor = textColor === '#ffffff' ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.4)';
+      const shadowColor =
+        textColor === "#ffffff" ? "rgba(0,0,0,0.6)" : "rgba(255,255,255,0.4)";
 
-      // Draw text shadow for depth
       ctx.fillStyle = shadowColor;
       ctx.fillText(prize.name, 1, 1);
-      
-      // Draw main text with contrast color
       ctx.fillStyle = textColor;
       ctx.fillText(prize.name, 0, 0);
 
       ctx.restore();
     });
 
-    // Draw inner circle (behind center button area)
+    // Draw inner circle
     ctx.beginPath();
     ctx.arc(centerX, centerY, innerRadius + 2, 0, 2 * Math.PI);
     const gradient = ctx.createRadialGradient(
-      centerX - 3, centerY - 3, 0,
-      centerX, centerY, innerRadius + 2
+      centerX - 3,
+      centerY - 3,
+      0,
+      centerX,
+      centerY,
+      innerRadius + 2
     );
-    gradient.addColorStop(0, '#ef4444');
-    gradient.addColorStop(0.6, '#dc2626');
-    gradient.addColorStop(1, '#991b1b');
+    gradient.addColorStop(0, "#ef4444");
+    gradient.addColorStop(0.6, "#dc2626");
+    gradient.addColorStop(1, "#991b1b");
     ctx.fillStyle = gradient;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.strokeStyle = "rgba(255,255,255,0.5)";
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Draw outer ring decoration
+    // Draw outer ring
     ctx.beginPath();
     ctx.arc(centerX, centerY, outerRadius, 0, 2 * Math.PI);
-    ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+    ctx.strokeStyle = "rgba(255,255,255,0.15)";
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -185,6 +178,42 @@ const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
     };
   }, []);
 
+  /**
+   * Calculate the rotation angle needed to land on a specific segment
+   * 
+   * How the wheel works:
+   * - The pointer is at the TOP (12 o'clock position)
+   * - Segments are drawn starting from the top, going clockwise
+   * - Segment 0 starts at the top-right, segment 1 below it, etc.
+   * - When rotation = 0, the pointer points to segment 0
+   * - Positive rotation rotates the wheel CLOCKWISE
+   * - To land on segment i, we need to rotate so that segment i's CENTER is at the top
+   * 
+   * The math:
+   * - At rotation = 0, segment 0's center is at (segmentAngle/2) degrees from the pointer
+   * - At rotation = 0, segment i's center is at ((i + 0.5) * segmentAngle) degrees from the pointer
+   * - To bring segment i's center to the pointer, we need to rotate BACKWARDS (counter-clockwise)
+   *   by (i + 0.5) * segmentAngle degrees
+   * - But since we want to spin forward (clockwise) and end up at the right place,
+   *   we do: totalSpins * 360 - (i + 0.5) * segmentAngle
+   */
+  const calculateTargetRotation = (targetIndex: number, numSegments: number): number => {
+    const segmentAngleDeg = 360 / numSegments;
+    
+    // Distance from pointer to target segment's center (in clockwise degrees)
+    const targetCenterOffset = (targetIndex + 0.5) * segmentAngleDeg;
+    
+    // Number of full spins for dramatic effect
+    const fullSpins = 5 + Math.floor(Math.random() * 3);
+    
+    // Final rotation: go around multiple times, then stop at the correct position
+    // We subtract the offset because we need to rotate COUNTER-clockwise from segment 0
+    // to reach segment i (but we're going clockwise multiple times then landing there)
+    const targetRotation = (fullSpins * 360) - targetCenterOffset;
+    
+    return targetRotation;
+  };
+
   const handleSpin = useCallback(async () => {
     if (isSpinning.current || disabled || prizes.length === 0) return;
 
@@ -193,13 +222,42 @@ const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
     startSpinSound(muted);
 
     try {
+      // Get the winning prize from the backend
       const result = await performSpin();
-      const targetIndex = result.prizeIndex;
-      const segAngle = 360 / prizes.length;
+      const winningPrize = result.prize;
+      
+      // Find the index of this prize in our LOCAL prizes array
+      // This is crucial - we must use the same array that we're drawing
+      const targetIndex = prizes.findIndex((p) => p.id === winningPrize.id);
+      
+      if (targetIndex === -1) {
+        console.error("Prize not found in local array!", winningPrize);
+        isSpinning.current = false;
+        stopSpinSound();
+        return;
+      }
 
-      const totalSpins = 5 + Math.random() * 3;
-      const targetAngle = targetIndex * segAngle + segAngle / 2;
-      const finalAngle = rotation + totalSpins * 360 + targetAngle;
+      console.log("=== SPIN DEBUG ===");
+      console.log("Winning prize:", winningPrize.name);
+      console.log("Target index:", targetIndex);
+      console.log("Number of segments:", prizes.length);
+      console.log("Current rotation:", rotation);
+
+      // Calculate how much we need to rotate from current position
+      const targetRotationFromZero = calculateTargetRotation(targetIndex, prizes.length);
+      
+      // Add to current rotation (accounting for where the wheel is now)
+      // Normalize current rotation to 0-360 range first
+      const normalizedCurrentRotation = ((rotation % 360) + 360) % 360;
+      
+      // Calculate final rotation
+      const finalAngle = rotation + targetRotationFromZero - normalizedCurrentRotation;
+      
+      console.log("Target rotation from zero:", targetRotationFromZero);
+      console.log("Final angle:", finalAngle);
+      console.log("Expected segment at top:", targetIndex, "-", prizes[targetIndex]?.name);
+      console.log("==================");
+
       const duration = 5000;
       const startTime = performance.now();
       const startRotation = rotation;
@@ -210,8 +268,9 @@ const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
         const elapsed = currentTime - startTime;
         const progress = Math.min(elapsed / duration, 1);
         const easedProgress = easeOutQuart(progress);
-        const currentRotation = startRotation + (finalAngle - startRotation) * easedProgress;
-        
+        const currentRotation =
+          startRotation + (finalAngle - startRotation) * easedProgress;
+
         setRotation(currentRotation);
 
         if (progress < 1) {
@@ -221,13 +280,15 @@ const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
           isSpinning.current = false;
           stopSpinSound();
           playWinSound(muted);
-          onEnd?.(prizes[targetIndex]);
+          
+          // Pass the winning prize to the parent
+          onEnd?.(winningPrize);
         }
       };
 
       animationRef.current = requestAnimationFrame(animate);
     } catch (error) {
-      console.error('Spin failed:', error);
+      console.error("Spin failed:", error);
       isSpinning.current = false;
       stopSpinSound();
     }
@@ -247,21 +308,23 @@ const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
     <div className="relative flex flex-col items-center">
       {/* Pointer */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 z-30">
-        <div 
+        <div
           className="w-0 h-0 border-l-[16px] border-l-transparent border-r-[16px] border-r-transparent border-t-[32px] border-t-yellow-400"
-          style={{ filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.5))' }}
+          style={{ filter: "drop-shadow(0 4px 8px rgba(0,0,0,0.5))" }}
         />
       </div>
 
       {/* Wheel Container */}
       <div className="relative" style={{ width: size + 32, height: size + 32 }}>
         {/* Outer Golden Ring */}
-        <div 
+        <div
           className="absolute inset-0 rounded-full"
           style={{
-            background: 'linear-gradient(145deg, #d4a574 0%, #c9923d 20%, #b8860b 50%, #c9923d 80%, #d4a574 100%)',
-            boxShadow: '0 10px 40px rgba(0,0,0,0.5), inset 0 2px 6px rgba(255,255,255,0.3)',
-            padding: '16px',
+            background:
+              "linear-gradient(145deg, #d4a574 0%, #c9923d 20%, #b8860b 50%, #c9923d 80%, #d4a574 100%)",
+            boxShadow:
+              "0 10px 40px rgba(0,0,0,0.5), inset 0 2px 6px rgba(255,255,255,0.3)",
+            padding: "16px",
           }}
         >
           {/* Lights around the rim */}
@@ -273,7 +336,7 @@ const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
             const y = 50 + lightRadius * Math.sin(rad - Math.PI / 2);
             const isEven = i % 2 === 0;
             const isLit = isEven ? lightsOn : !lightsOn;
-            
+
             return (
               <div
                 key={`light-${i}`}
@@ -281,11 +344,13 @@ const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
                 style={{
                   left: `${x}%`,
                   top: `${y}%`,
-                  transform: 'translate(-50%, -50%)',
-                  background: isLit 
-                    ? 'radial-gradient(circle, #fffde7 0%, #ffd54f 40%, #ff8f00 100%)' 
-                    : 'radial-gradient(circle, #4a3f30 0%, #3a2f20 100%)',
-                  boxShadow: isLit ? '0 0 12px 4px rgba(255,213,79,0.9)' : 'inset 0 1px 2px rgba(0,0,0,0.5)',
+                  transform: "translate(-50%, -50%)",
+                  background: isLit
+                    ? "radial-gradient(circle, #fffde7 0%, #ffd54f 40%, #ff8f00 100%)"
+                    : "radial-gradient(circle, #4a3f30 0%, #3a2f20 100%)",
+                  boxShadow: isLit
+                    ? "0 0 12px 4px rgba(255,213,79,0.9)"
+                    : "inset 0 1px 2px rgba(0,0,0,0.5)",
                 }}
               />
             );
@@ -298,7 +363,7 @@ const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
             style={{
               width: size,
               height: size,
-              imageRendering: 'auto',
+              imageRendering: "auto",
             }}
             onClick={handleSpin}
           />
@@ -313,16 +378,18 @@ const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
               transition-all duration-150 active:scale-95 hover:scale-105
               flex items-center justify-center"
             style={{
-              background: 'linear-gradient(145deg, #f87171 0%, #ef4444 30%, #dc2626 60%, #b91c1c 100%)',
-              boxShadow: '0 6px 20px rgba(0,0,0,0.4), inset 0 2px 6px rgba(255,255,255,0.25), inset 0 -2px 4px rgba(0,0,0,0.2)',
-              border: '4px solid rgba(255,255,255,0.5)',
+              background:
+                "linear-gradient(145deg, #f87171 0%, #ef4444 30%, #dc2626 60%, #b91c1c 100%)",
+              boxShadow:
+                "0 6px 20px rgba(0,0,0,0.4), inset 0 2px 6px rgba(255,255,255,0.25), inset 0 -2px 4px rgba(0,0,0,0.2)",
+              border: "4px solid rgba(255,255,255,0.5)",
             }}
           >
-            <span 
+            <span
               className="text-white font-extrabold text-lg tracking-wide"
-              style={{ 
+              style={{
                 fontFamily: '"Segoe UI", Arial, sans-serif',
-                textShadow: '0 2px 4px rgba(0,0,0,0.4)',
+                textShadow: "0 2px 4px rgba(0,0,0,0.4)",
               }}
             >
               SPIN
@@ -333,17 +400,19 @@ const Spinner = ({ onStart, onEnd, disabled, muted }: SpinnerProps) => {
 
       {/* Stand */}
       <div className="relative -mt-3">
-        <div 
+        <div
           className="w-12 h-16 mx-auto rounded-t-sm"
           style={{
-            background: 'linear-gradient(90deg, #0f0f0f 0%, #2a2a2a 30%, #3a3a3a 50%, #2a2a2a 70%, #0f0f0f 100%)',
+            background:
+              "linear-gradient(90deg, #0f0f0f 0%, #2a2a2a 30%, #3a3a3a 50%, #2a2a2a 70%, #0f0f0f 100%)",
           }}
         />
-        <div 
+        <div
           className="w-48 h-8 rounded-t-xl"
           style={{
-            background: 'linear-gradient(180deg, #3a3a3a 0%, #1a1a1a 40%, #0f0f0f 100%)',
-            boxShadow: '0 6px 16px rgba(0,0,0,0.6)',
+            background:
+              "linear-gradient(180deg, #3a3a3a 0%, #1a1a1a 40%, #0f0f0f 100%)",
+            boxShadow: "0 6px 16px rgba(0,0,0,0.6)",
           }}
         />
       </div>

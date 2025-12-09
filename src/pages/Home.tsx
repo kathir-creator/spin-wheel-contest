@@ -73,6 +73,7 @@ const Home = () => {
   const onSpinStart = useCallback(() => setIsSpinning(true), []);
 
   const onSpinEnd = useCallback((prize: Prize) => {
+    console.log("Received prize in Home component:", prize);
     setIsSpinning(false);
     setWinner(prize);
     setHistory(h => [prize, ...h].slice(0, 5));

@@ -12,20 +12,12 @@ export type { Prize, SpinHistoryRecord };
 export type SpinResult =
   | {
       success: true;
-      prize: {
-        id: number;
-        name: string;
-        color: string;
-      };
+      prize: Prize;
       prizeIndex: number;
     }
   | {
       success: false;
-      prize: {
-        id: 0;
-        name: string;
-        color: string;
-      };
+      prize: Prize;
       prizeIndex: number;
     };
 import {
@@ -60,7 +52,7 @@ export async function performSpin(): Promise<SpinResult> {
   if (prizes.length === 0) {
     return {
       success: false,
-      prize: { id: 0, name: "", color: "" },
+      prize: { id: 0, name: "No prizes available", color: "#6b7280", probability: 0, isActive: false },
       prizeIndex: -1,
     };
   }
@@ -75,14 +67,10 @@ export async function performSpin(): Promise<SpinResult> {
     prize: winner,
   });
 
-  // Return winner details
+  // Return winner details - use the complete prize object for consistency
   return {
     success: true as const,
-    prize: {
-      id: winner.id,
-      name: winner.name,
-      color: winner.color,
-    },
+    prize: winner,
     // Include index for wheel animation targeting
     prizeIndex: prizes.findIndex((p) => p.id === winner.id),
   };
