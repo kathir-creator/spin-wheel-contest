@@ -21,15 +21,25 @@ export interface SpinHistoryRecord {
   prize: Prize;
 }
 
-export interface SpinResult {
-  success: boolean;
-  prize: {
-    id: number;
-    name: string;
-    color: string;
-  };
-  prizeIndex: number;
-}
+export type SpinResult =
+  | {
+      success: true;
+      prize: {
+        id: number;
+        name: string;
+        color: string;
+      };
+      prizeIndex: number;
+    }
+  | {
+      success: false;
+      prize: {
+        id: 0;
+        name: string;
+        color: string;
+      };
+      prizeIndex: number;
+    };
 
 // Constants for localStorage keys
 const PRIZES_KEY = "spin_wheel_prizes";

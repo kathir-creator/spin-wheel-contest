@@ -3,11 +3,31 @@
  * Handles all data operations using localStorage instead of backend
  */
 
-import type {
-  Prize,
-  SpinHistoryRecord,
-  SpinResult,
-} from "./localStorageService";
+import type { Prize, SpinHistoryRecord } from "./localStorageService";
+
+// Re-export types so other modules can import them from this file
+export type { Prize, SpinHistoryRecord };
+
+// Define SpinResult type here to avoid circular reference
+export type SpinResult =
+  | {
+      success: true;
+      prize: {
+        id: number;
+        name: string;
+        color: string;
+      };
+      prizeIndex: number;
+    }
+  | {
+      success: false;
+      prize: {
+        id: 0;
+        name: string;
+        color: string;
+      };
+      prizeIndex: number;
+    };
 import {
   getActivePrizes,
   getAllPrizes,
@@ -16,7 +36,6 @@ import {
   deletePrize as deletePrizeStorage,
   getSpinHistory,
   addSpinToHistory,
-  saveSpinHistory,
 } from "./localStorageService";
 import { selectWeightedPrize, normalizeProbabilities } from "./weightedRandom";
 import { generateCSV } from "../utils/csvExport";
@@ -40,7 +59,7 @@ export async function performSpin(): Promise<SpinResult> {
 
   if (prizes.length === 0) {
     return {
-      success: false as const,
+      success: false,
       prize: { id: 0, name: "", color: "" },
       prizeIndex: -1,
     };
@@ -76,7 +95,7 @@ export async function performSpin(): Promise<SpinResult> {
  */
 export async function adminLogin(
   username: string,
-  password: string
+  _password: string
 ): Promise<{ token: string; admin: { id: number; username: string } }> {
   // For this frontend-only version, we'll simulate successful login
   const token = "frontend-token"; // Not actually used but kept for compatibility
