@@ -1,6 +1,6 @@
 /**
  * Modal Component
- * Displays the winning prize with confetti animation
+ * Displays the winning prize with confetti animation across the full screen
  */
 
 import React, { useEffect, useRef } from 'react';
@@ -16,33 +16,62 @@ interface ModalProps {
 const Modal: React.FC<ModalProps> = ({ prize, onClose }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // Trigger confetti on mount
+  // Trigger full-screen confetti on mount
   useEffect(() => {
-    // Fire confetti from canvas
-    const myConfetti = confetti.create(canvasRef.current!, {
-      resize: true,
-      useWorker: true,
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    // Set canvas dimensions BEFORE creating confetti instance
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    // Create confetti instance - don't use worker to avoid resize issues
+    const myConfetti = confetti.create(canvas, {
+      resize: false, // We handle sizing ourselves
+      useWorker: false, // Avoid offscreen canvas issues
     });
 
-    // Celebration burst
-    const duration = 2000;
+    // Initial big burst from center
+    myConfetti({
+      particleCount: 100,
+      spread: 100,
+      origin: { x: 0.5, y: 0.5 },
+      colors: ['#ff6b6b', '#ffd93d', '#6BCB77', '#4D96FF', '#f97316', '#8b5cf6'],
+    });
+
+    // Continuous celebration burst from both sides
+    const duration = 3000;
     const end = Date.now() + duration;
 
     const frame = () => {
+      // Left side confetti
       myConfetti({
-        particleCount: 4,
+        particleCount: 3,
         angle: 60,
-        spread: 55,
-        origin: { x: 0 },
-        colors: ['#ff6b6b', '#ffd93d', '#6BCB77', '#4D96FF'],
+        spread: 70,
+        origin: { x: 0, y: 0.6 },
+        colors: ['#ff6b6b', '#ffd93d', '#6BCB77', '#4D96FF', '#f97316'],
       });
+      
+      // Right side confetti
       myConfetti({
-        particleCount: 4,
+        particleCount: 3,
         angle: 120,
-        spread: 55,
-        origin: { x: 1 },
-        colors: ['#ff6b6b', '#ffd93d', '#6BCB77', '#4D96FF'],
+        spread: 70,
+        origin: { x: 1, y: 0.6 },
+        colors: ['#ff6b6b', '#ffd93d', '#6BCB77', '#4D96FF', '#8b5cf6'],
       });
+
+      // Top center burst occasionally
+      if (Math.random() > 0.9) {
+        myConfetti({
+          particleCount: 20,
+          spread: 100,
+          origin: { x: 0.5, y: 0 },
+          gravity: 1.2,
+          colors: ['#ffd93d', '#f97316', '#ef4444'],
+        });
+      }
 
       if (Date.now() < end) {
         requestAnimationFrame(frame);
@@ -50,6 +79,11 @@ const Modal: React.FC<ModalProps> = ({ prize, onClose }) => {
     };
 
     frame();
+
+    // Cleanup
+    return () => {
+      myConfetti.reset();
+    };
   }, []);
 
   // Handle escape key
@@ -72,10 +106,17 @@ const Modal: React.FC<ModalProps> = ({ prize, onClose }) => {
         onClick={onClose}
       />
 
-      {/* Confetti canvas */}
+      {/* Confetti canvas - covers full screen */}
       <canvas 
         ref={canvasRef}
-        className="fixed inset-0 pointer-events-none z-[55]"
+        className="pointer-events-none z-[55]"
+        style={{ 
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100vw', 
+          height: '100vh',
+        }}
       />
 
       {/* Modal card */}
